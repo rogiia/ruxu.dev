@@ -31,11 +31,9 @@ So far, however, our harness has had one general-purpose agent. The same agent h
 
 In this part we will let the user choose a **specialist agent** for the current phase, and let an agent delegate a smaller task to a **sub-agent**. The child will work in its own context and return a concise result, so the main agent can benefit from its work without carrying its whole conversation.
 
-The implementation is in `agents-subagents/` in the companion repository. It builds on the previous harness, including its sessions, sandbox, permissions, memory and resource limits.
+## What Do We Mean By Agent?
 
-## What Is an Agent in This Harness?
-
-An agent is not a separate kind of model. It is a definition that tells our harness how to configure a model run: which instructions to use, which tools to make available, and what defaults and limits to apply.
+An agent is not a separate kind of model. It's a definition that tells our harness how to configure a model run: which instructions to use, which tools to make available, and what defaults and limits to apply.
 
 We represent that definition with `AgentDefinition`:
 
@@ -53,9 +51,9 @@ class AgentDefinition:
     subagents: set[str] | None = None
 ```
 
-The `system_prompt` is the agent's identity and instructions; in custom agent files we call it the **SOUL**. The tool allowlist defines what it can do, while `permission_mode` sets the default permission behavior. We can also choose a model and temperature, and specify whether the agent can spawn children and which child agents it may use.
+The `system_prompt` is the agent's identity and instructions. As many other agent harnesses do, we will define the system prompt of a custom agent in its **SOUL** file. The tool allowlist defines what it can do, while `permission_mode` sets the default permission behavior. We can also choose a model and temperature, and specify whether the agent can spawn children and which child agents it may use.
 
-There are two ways we use these definitions. We can switch the active top-level agent while keeping the current conversation, or we can spawn a sub-agent to do a scoped task inside the current agent's work. A top-level switch changes who handles the next turns; a sub-agent is a new run whose result is returned to its parent.
+There are two ways we use these agents. We can switch the active top-level agent while keeping the current conversation, or we can spawn a sub-agent to do a scoped task inside the current agent's work. A top-level switch changes who handles the next turns; a sub-agent is a new run whose result is returned to its parent.
 
 ## Choosing a Specialist
 
@@ -76,13 +74,13 @@ $ uv run agents-subagents/agent.py --list-agents
 $ uv run agents-subagents/agent.py --agent plan
 ```
 
-During an interactive session, `\agents` lists the available agents and `\agent explore` switches to one. Switching replaces the system prompt and rebuilds the tool schemas for following turns, while keeping the conversation and session ID. This lets us investigate with a read-only agent and then switch to a build agent without starting a new session.
+During an interactive session, `\agents` lists the available agents and `\agent explore` switches to one. Switching replaces the system prompt and rebuilds the tool schemas for following turns, while keeping the conversation and session ID. This lets us, for example, investigate with a read-only agent and then switch to a build agent without having to start a new session.
 
-An agent's settings are defaults, not a way around the harness controls. The `--mode` option can override its permission mode. The `--tools` option can further restrict its allowlist, but cannot add tools the agent definition does not already allow.
+An agent's settings are just defaults, they can be overwritten if necessary. For example, the `--mode` option can override its permission mode. The `--tools` option can further restrict its allowlist, but cannot add tools the agent definition does not already allow.
 
-## Defining Custom Agents with SOUL.md
+## Defining Custom Agents
 
-We may want agents tuned for a particular project or workflow. We can define one with a `SOUL.md` file in the project's `.agents` directory:
+Aside from the agent definitions that come baked into the harness, we can define new agents tuned for a particular project or workflow. We can define one with a `SOUL.md` file in the project's `.agents` directory:
 
 ```text
 .agents/
@@ -112,7 +110,7 @@ The registry loads built-in agents first, then definitions from `~/.agent-harnes
 
 ## Why Use Sub-agents?
 
-Suppose we ask our agent to fix a bug. It may need to explore several parts of the repository before finding the relevant code. The parent needs the important findings, but it does not necessarily need every search query, file excerpt and intermediate decision in its own conversation.
+Suppose we ask our agent to fix a bug. It may need to explore several parts of the repository before finding the relevant code. The parent needs to know the findings, but it does not necessarily need every detail on the full path it took to get to those findings.
 
 A sub-agent gives us a way to separate that investigation. The parent calls a tool with an agent name, a short description and a complete task:
 
@@ -126,7 +124,7 @@ spawn_subagent(
 
 The child starts with its own instructions and the task we supplied. It does **not** see the parent's conversation, so the prompt must include the goal, relevant constraints and what we want back. Once it finishes, the parent receives its final answer as the tool result and can use it to continue the original task.
 
-## A Child Run with Its Own Context
+## The Agent Context
 
 When a child is spawned, the harness first checks that the parent is allowed to spawn agents, that the requested child exists and is allowed, and that the nesting depth has not reached its limit. It then creates a fresh message list using the child's SOUL and the self-contained prompt.
 
@@ -155,7 +153,7 @@ The child's conversation does not get appended to the parent's message history. 
 
 ## Permissions, Limits and Parallel Work
 
-A sub-agent cannot pause to ask the user a question: it runs inside the parent's tool call, not in an interactive prompt. If one of its actions would require an interactive permission prompt, the harness denies that action and returns the reason. The normal hard policy checks still apply, too.
+A sub-agent cannot pause to ask the user a question. This is because it doesn't actually run as the model in the interactive interface, it actually runs inside the parent's tool call. If one of its actions would require an interactive permission prompt, the harness denies that action and returns the reason. The normal hard policy checks still apply, too.
 
 Delegation is bounded. We can limit nesting with `--max-depth`, and each agent can have its own turn and tool-call caps. The returned text is capped so a child cannot flood the parent's context. Model usage from parent and children is recorded against the same session cost tracker, so the shared cost limit still applies.
 
@@ -194,23 +192,15 @@ The exact wording depends on the model, but the important behavior is that the p
 $ uv run agents-subagents/agent.py --list-sessions --include-subagents
 ```
 
-We can run the offline test suite for these features with:
-
-```bash
-$ uv run python -m unittest discover -s agents-subagents -p 'test_*.py'
-```
-
 ## What You've Built
 
-Our harness can now use the agent that best fits each phase of work, and agents can delegate scoped tasks to children:
+Our harness can now use the agent that best fits each phase of work, and agents can delegate scoped tasks to children. This is everything we have built in this chapter:
 
 - **Selectable agents** give us different prompts, tool sets and defaults for planning, exploration, building and review.
 - **Custom SOUL.md definitions** let us add project- or user-specific agents.
 - **Sub-agents** run with separate messages and planning state, then return a concise, size-limited result.
 - **Bounded delegation** keeps permissions, depth, concurrency and shared cost under control, while child sessions and audit events make runs inspectable.
 
-We can keep the main agent focused on the overall goal while specialist agents handle smaller pieces of work.
-
 ## What's Next
 
-With selectable agents and sub-agents, our harness can divide work between focused model runs while keeping their results connected to the main task. We can build on this foundation to make the agent workflow more capable and easier to manage.
+In the next part of this series, we will explore an alternative way to customize the abilities of our agent. Instead of giving a whole new system prompt to each different agent to make it a specialist, we will toggle in and out different abilities from the same agent. These are called `skills`. We will implement skills into our harness and find out how we can leverage them to give our agents abilities specific to a concrete situation.
