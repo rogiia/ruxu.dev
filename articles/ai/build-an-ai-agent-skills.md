@@ -32,9 +32,9 @@ But suppose we just want our general agent to write release notes in a consisten
 
 ## What Is a Skill?
 
-A **Skill** is a set of instructions that give an agent useful information about how to perform a task. Those instructions are similar to the instructions we already give the agent in the system prompt. The difference between a skill and the system prompt is that the skill is not always loaded in the agent's context. Skills usually describe tasks that the agent will only need to perform a small percentage of the time, so having those instructions always loaded into context might be wasteful.
+A **skill** is a set of instructions that gives an agent useful information about how to perform a task. Those instructions are similar to the instructions we already give the agent in the system prompt. Unlike the system prompt, a skill's full instructions need not always be loaded into the model's context. Skills often describe tasks that the agent only occasionally needs to perform, so keeping all their instructions in context might be wasteful.
 
-Even if the instructions for the skill are not loaded into it's context, the list of all skills that the agent is. This way, the agent knows at all times all the skills it has access to, with their descriptions. And it can decide at any point to load the full instructions for a skill into its contexts if it feels like it needs them. It's important to note that the most important aspect for the success of skills in an agent is having a good description. If the agent doesn't know what a skill is for or doesn't understand its purpose, it might not load it when it needs to.
+In our harness, when the skill tool is available to an agent, the model sees a list of skill names and descriptions in the tool schema. It can then ask to load a skill's full instructions into its context when it needs them. A good description is important: if the model doesn't understand what a skill is for, it might not load it when needed. Our harness reads the full instructions into a registry at startup but only sends them to the model on request; other skill systems may discover and load instructions differently.
 
 ## Defining and Discovering Skills
 
@@ -80,7 +80,7 @@ The skills tool has to be in the active agent's registry to use skills. If an ag
 
 ## Security Considerations
 
-While loading a skill is a read-only action, a loaded skill can lead the model to propose a write or a shell command, which might be harmful. Of course, the shell command will still go through the same checks as any other tool call, so no additional attack surface is created. For example, a release-notes skill can't grant additional permissions to publish a release. Still, that doesn't make arbitrary skills inherently safe. Their text is meant to steer the model, so install only workflows you trust and review a project's skills before opting in.
+While loading a skill is a read-only action, a loaded skill can lead the model to propose a harmful write or shell command, or disclose information it can access. Tool calls still go through the same checks as any other call: for example, a release-notes skill can't grant additional permissions to publish a release. But a malicious skill is another prompt-injection surface and can try to misuse the agent's existing permissions. Install only workflows you trust and review a project's skills before opting in.
 
 Another possible security pitfall would be to put secrets in skills. Know that the skill's content will be loaded into the model's context and, once loaded, the instructions will end up in saved session transcripts.
 
@@ -108,8 +108,8 @@ Look for a `load_skill` call in the tool trace. The resulting plan should check 
 
 ## What You've Built
 
-We can now add new optional instructions to make our agent able to do new things without having to have the instructions always loaded into context. The model sees only the skill names and descriptions until it asks for the full instructions. We need to know when to use skills and when to use agents and subagents: **use a skill to change how the current agent approaches a task that is not the primary task it always does. Create an agent or subagent when the task you want to improve is the main task of the agent or is a task that is best delegated our of the main agent's context.**
+We can now add optional instructions without always loading them into the model's context. When the skill tool is available, the model sees skill names and descriptions until it asks for the full instructions. We need to know when to use skills and when to use agents and subagents: **use a skill to change how the current agent approaches an occasional task. Create an agent or subagent when a task calls for a dedicated agent or is best delegated outside the main agent's context.**
 
 ## What's next?
 
-In the next chapter, we will add to our agent harness an MCP client. MCP stands for Model Context Protocol. It will allow our agent to discover new tools, skills, agents and data sources without having them directly installed into our agent. MCP will allow our agent to be able to connect to applications like calendars, email, messaging applications, etc. This will expand incredibly the possibilities and usefulness of our agent without much effort from our part. 
+In the next chapter, we will add an MCP client to our agent harness. MCP stands for Model Context Protocol. It lets clients discover and use tools, resources and prompts provided by MCP servers, which can run locally or remotely. With a suitable server, credentials and client support, our agent could connect to applications such as calendars, email and messaging services.
