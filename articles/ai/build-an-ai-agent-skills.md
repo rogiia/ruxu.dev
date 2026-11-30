@@ -112,4 +112,4 @@ We can now add optional instructions without always loading them into the model'
 
 ## What's next?
 
-In the next chapter, we will add an MCP client to our agent harness. MCP stands for Model Context Protocol. It lets clients discover and use tools, resources and prompts provided by MCP servers, which can run locally or remotely. With a suitable server, credentials and client support, our agent could connect to applications such as calendars, email and messaging services.
+In the next chapter, we will add an MCP client to our agent harness. MCP stands for Model Context Protocol. It lets clients discover and use tools, resources and prompts provided by MCP servers, which can run locally or remotely. With a suitable server, credentials and client support, our agent could connect to applications such as calendars, email and messaging services. This can incredibly improve our agent's possibilities and usefulness.
